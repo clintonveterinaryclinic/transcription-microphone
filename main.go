@@ -17,7 +17,7 @@ func main() {
 	config := config.GetMicrophoneConfig()
 	listener := makeListener(config)
 	server := grpc.NewServer()
-	genmicrophone.RegisterMicrophoneServiceServer(server, &grpcmicrophone.Server{SoundDir: alsa.SoundDir})
+	genmicrophone.RegisterMicrophoneServiceServer(server, grpcmicrophone.NewServer(alsa.SoundDir))
 
 	log.Info("Starting gRPC server")
 	if err := server.Serve(*listener); err != nil {
