@@ -8,7 +8,8 @@ from pathlib import Path
 
 import grpc
 
-from cvc.transcription.microphone.v1 import microphone_pb2, microphone_pb2_grpc, types_pb2
+from cvc.transcription.backend.microphone.v1 import microphone_pb2, microphone_pb2_grpc
+from cvc.transcription.microphone.v1 import types_pb2
 
 from . import alsa
 
@@ -22,7 +23,7 @@ POLLING_PERIOD = 1.0
 MAX_OPEN_STREAMS = 10
 
 
-class MicrophoneService(microphone_pb2_grpc.MicrophoneServiceServicer):
+class MicrophoneBackend(microphone_pb2_grpc.MicrophoneBackendServicer):
     def __init__(
         self,
         sound_dir: Path,

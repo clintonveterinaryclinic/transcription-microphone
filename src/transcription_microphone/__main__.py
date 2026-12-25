@@ -5,12 +5,12 @@ import sys
 
 import grpc
 
-from cvc.transcription.microphone.v1 import microphone_pb2_grpc
+from cvc.transcription.backend.microphone.v1 import microphone_pb2_grpc
 
 # Not relative, because the binary runs this file as a script
 from transcription_microphone import alsa, log
 from transcription_microphone.config import Config, ConfigError
-from transcription_microphone.service import MicrophoneService
+from transcription_microphone.service import MicrophoneBackend
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +20,7 @@ async def serve(config: Config) -> None:
     # By default, a second server could use the same port without an error, and
     # each of them would get some of the connections
     server = grpc.aio.server(options=[("grpc.so_reuseport", 0)])
-    microphone_pb2_grpc.add_MicrophoneServiceServicer_to_server(MicrophoneService(alsa.SOUND_DIR), server)
+    microphone_pb2_grpc.add_MicrophoneBackendServicer_to_server(MicrophoneBackend(alsa.SOUND_DIR), server)
     server.add_insecure_port(config.address)
 
     # Python ignores SIGTERM when it's the first process of a container

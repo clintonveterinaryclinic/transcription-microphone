@@ -8,23 +8,23 @@ from pathlib import Path
 
 import grpc
 
-from cvc.transcription.microphone.v1 import microphone_pb2, microphone_pb2_grpc
+from cvc.transcription.backend.microphone.v1 import microphone_pb2, microphone_pb2_grpc
 from transcription_microphone import service
 from transcription_microphone.alsa import Microphone
-from transcription_microphone.service import MAX_OPEN_STREAMS, POLLING_PERIOD, MicrophoneService
+from transcription_microphone.service import MAX_OPEN_STREAMS, POLLING_PERIOD, MicrophoneBackend
 
 REQUEST = microphone_pb2.WatchAvailableMicrophonesRequest()
 
 
 @asynccontextmanager
-async def connect(implementation: MicrophoneService) -> AsyncIterator[microphone_pb2_grpc.MicrophoneServiceStub]:
+async def connect(implementation: MicrophoneBackend) -> AsyncIterator[microphone_pb2_grpc.MicrophoneBackendStub]:
     server = grpc.aio.server()
-    microphone_pb2_grpc.add_MicrophoneServiceServicer_to_server(implementation, server)
+    microphone_pb2_grpc.add_MicrophoneBackendServicer_to_server(implementation, server)
     port = server.add_insecure_port("127.0.0.1:0")
     await server.start()
     try:
         async with grpc.aio.insecure_channel(f"127.0.0.1:{port}") as channel:
-            yield microphone_pb2_grpc.MicrophoneServiceStub(channel)
+            yield microphone_pb2_grpc.MicrophoneBackendStub(channel)
     finally:
         await server.stop(grace=None)
 
@@ -40,7 +40,7 @@ async def first_status(stream: grpc.aio.UnaryStreamCall) -> grpc.StatusCode:
 
 def test_watch_available_microphones(tmp_path: Path) -> None:
     async def run() -> None:
-        async with asyncio.timeout(30), connect(MicrophoneService(tmp_path)) as client:
+        async with asyncio.timeout(30), connect(MicrophoneBackend(tmp_path)) as client:
             stream = client.WatchAvailableMicrophones(REQUEST)
 
             async def ports() -> list[str]:
@@ -72,7 +72,7 @@ def test_many_streams(tmp_path: Path) -> None:
         return []
 
     async def run() -> None:
-        async with asyncio.timeout(30), connect(MicrophoneService(tmp_path, find)) as client:
+        async with asyncio.timeout(30), connect(MicrophoneBackend(tmp_path, find)) as client:
             start = time.monotonic()
             streams = [client.WatchAvailableMicrophones(REQUEST) for _ in range(MAX_OPEN_STREAMS)]
             for stream in streams:
@@ -101,7 +101,7 @@ def test_unable_to_find(tmp_path: Path) -> None:
         raise PermissionError("secret")
 
     async def run() -> None:
-        async with asyncio.timeout(30), connect(MicrophoneService(tmp_path, find)) as client:
+        async with asyncio.timeout(30), connect(MicrophoneBackend(tmp_path, find)) as client:
             # More than fit at once, so this also checks that they aren't counted anymore
             for _ in range(service.MAX_OPEN_STREAMS + 1):
                 stream = client.WatchAvailableMicrophones(REQUEST)

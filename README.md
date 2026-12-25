@@ -49,9 +49,10 @@ Every library has to install on `x86_64` and `aarch64` (64-bit Raspberry Pi OS) 
 ## Requests
 | Service | Request | What it does |
 | --- | --- | --- |
-| `MicrophoneService` | `WatchAvailableMicrophones` | Streams every microphone that is plugged in. Sends all of them right away, then all of them again when one is plugged in or unplugged. |
+| `MicrophoneBackend` | `WatchAvailableMicrophones` | Streams every microphone that is plugged in. Sends all of them right away, then all of them again when one is plugged in or unplugged. |
+| | `UpdateMicrophoneSettings` | Changes the gain, high pass, and low pass of a microphone. **Not written yet**, so it returns `Unimplemented`. |
 
-It has a request in Bruno, in the `microphone` folder.
+Only the transcription server uses these. They are in `local-dev/proto/cvc/transcription/backend`, which the app can't use. Both have a request in Bruno, in the `microphone` folder.
 
 ## Microphones
 Every sound card that can record counts as one microphone, including the one that is built into the computer.
