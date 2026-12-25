@@ -5,7 +5,8 @@
     "runArgs": [
         "--network=cvc",
         "--name=transcription-microphone",
-        "--device=/dev/snd",
+        "--volume=/dev/snd:/dev/snd",
+        "--device-cgroup-rule=c 116:* rmw",
         "--group-add=audio"
     ],
     "appPort": [

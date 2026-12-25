@@ -4,15 +4,20 @@ import (
 	"net"
 	"strconv"
 
+	"github.com/clintonveterinaryclinic/transcription-microphone/src/alsa"
 	"github.com/clintonveterinaryclinic/transcription-microphone/src/config"
 	"github.com/clintonveterinaryclinic/transcription-microphone/src/log"
 	"google.golang.org/grpc"
+
+	genmicrophone "github.com/clintonveterinaryclinic/transcription-microphone/src/generated/cvc/transcription/microphone/v1"
+	grpcmicrophone "github.com/clintonveterinaryclinic/transcription-microphone/src/grpc/microphone"
 )
 
 func main() {
 	config := config.GetMicrophoneConfig()
 	listener := makeListener(config)
 	server := grpc.NewServer()
+	genmicrophone.RegisterMicrophoneServiceServer(server, &grpcmicrophone.Server{SoundDir: alsa.SoundDir})
 
 	log.Info("Starting gRPC server")
 	if err := server.Serve(*listener); err != nil {
