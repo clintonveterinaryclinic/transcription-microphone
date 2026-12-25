@@ -1,5 +1,5 @@
 # Transcription Microphone
-Runs on a computer with microphones, and tells the transcription server which ones are plugged in.
+Runs on a computer with microphones, and tells the transcription server which ones are plugged in. Written in Python. Works on x86 computers and on a Raspberry Pi with the 64-bit OS.
 
 **It can't stream audio yet.** That will be added here too.
 
@@ -11,20 +11,34 @@ Open it in its dev container, then press F5. The container needs `/dev/snd`, so 
 
 Shared protos, env files, Bruno requests and the compose stack are in the `local-dev` submodule. See its README for ports and how to change them.
 
-To run it without the dev container, generate the Go code with `GO_MODULE=github.com/clintonveterinaryclinic/transcription-microphone ./local-dev/apply-proto-go.sh`, then:
+### Without the dev container
+This also works on a Raspberry Pi. It needs Python 3.13 or newer, which Raspberry Pi OS trixie has:
 ```
-MICROPHONE_GRPC_IP=127.0.0.1 MICROPHONE_GRPC_PORT=8082 go run .
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -e '.[dev]'
+python tool/apply_proto.py
+MICROPHONE_GRPC_IP=127.0.0.1 MICROPHONE_GRPC_PORT=8082 python -m transcription_microphone
 ```
+On Debian and Ubuntu, `python3 -m venv` needs `sudo apt install python3-venv`.
+
+## Protobuf
+The Python code for the protos is generated into `src/cvc`. Generate it after cloning, and again whenever a `.proto` file changes, by running `apply` in a dev container terminal or `python tool/apply_proto.py` anywhere else. Pressing F5 does it too. You don't need `protoc`, it comes with `grpcio-tools`.
 
 ## Project layout
 | Path | Purpose |
 | --- | --- |
-| `main.go` | Starts the server |
-| `src/config` | Loads the environment variables |
-| `src/grpc/microphone` | The requests |
-| `src/alsa` | Finds the microphones |
-| `src/log` | Logging |
-| `src/generated` | Generated from the protos. Not committed, don't edit it. |
+| `src/transcription_microphone/__main__.py` | Starts the server |
+| `src/transcription_microphone/config.py` | Loads the environment variables |
+| `src/transcription_microphone/service.py` | The requests |
+| `src/transcription_microphone/alsa.py` | Finds the microphones |
+| `src/transcription_microphone/log.py` | Logging |
+| `src/cvc` | Generated from the protos. Not committed, don't edit it. |
+
+## Libraries
+Every library has to install on `x86_64` and `aarch64` (64-bit Raspberry Pi OS) without compiling anything. Before adding one, look under "Download files" on PyPI. It needs either a wheel for both, or one that ends with `none-any`. Check the libraries that it needs too.
+
+32-bit Raspberry Pi OS isn't supported, because PyInstaller doesn't have a wheel for it.
 
 ## Configuration
 | Variable | Development | Purpose |
@@ -43,7 +57,7 @@ It has a request in Bruno, in the `microphone` folder.
 Every sound card that can record counts as one microphone, including the one that is built into the computer.
 
 - **Port:** Which port it's plugged into, from `/dev/snd/by-path`. For example `pci-0000:00:14.0-usb-0:2:1.0`.
-- **UUID:** Made from the port. The same port always has the same UUID, so a broken microphone can be replaced without changing anything. Moving a microphone to another port makes it a different one. Never change `portNamespace` in `src/alsa/alsa.go`, because that changes all of them.
+- **UUID:** Made from the port. The same port always has the same UUID, so a broken microphone can be replaced without changing anything. Moving a microphone to another port makes it a different one. Never change `_PORT_NAMESPACE` in `src/transcription_microphone/alsa.py`, because that changes all of them.
 - **Name:** From the sound card, like Blue Yeti. If we aren't allowed to read it, it's `Unknown microphone`. Check that the user is in the `audio` group.
 
 It checks for changes every second. All streams share that check, and at most 10 can be open at once. After that, new ones get `ResourceExhausted`.
@@ -62,9 +76,49 @@ microphones.example.com {
 ```
 With Caddy, also set `MICROPHONE_GRPC_IP=127.0.0.1` so nobody can go around it, and use the `https` URL on the transcription server. The firewall is still needed, because Caddy doesn't check who connects.
 
+## Building
+This makes one file that has Python and every library in it, so the computer it runs on doesn't need them. In a dev container terminal:
+```
+pip install -e '.[build]'
+python tool/build.py
+```
+The result is `dist/transcription-microphone`. It isn't committed.
+
+It only runs on the same kind of processor as the one it was built on, so build it on a Raspberry Pi for a Raspberry Pi. The operating system has to be the same version or newer. To build without the dev container, on Raspberry Pi OS or Debian trixie:
+```
+sudo apt install git python3-venv libpython3.13 binutils
+git clone --recurse-submodules https://github.com/clintonveterinaryclinic/transcription-microphone.git
+cd transcription-microphone
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -e '.[build]'
+python tool/build.py
+```
+
+## Installing it as a service
+Read [Deploying](#deploying) first. Then copy `dist/transcription-microphone` and the `deploy` directory to the computer with the microphones, and run this from the directory that has both:
+```
+sudo install -m 755 dist/transcription-microphone /usr/local/bin/
+sudo install -m 644 deploy/transcription-microphone.env /etc/
+sudo install -m 644 deploy/transcription-microphone.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now transcription-microphone
+```
+It now starts with the computer, and again after 5 seconds if it stops. The settings are in `/etc/transcription-microphone.env`, see [Configuration](#configuration).
+
+| To | Run |
+| --- | --- |
+| Check that it's running | `systemctl status transcription-microphone` |
+| Read the log | `journalctl -u transcription-microphone -f` |
+| Use changed settings | `sudo systemctl restart transcription-microphone` |
+| Update it | Only the first `install` command, then restart it |
+| Remove it | `sudo systemctl disable --now transcription-microphone`, then delete the three files |
+
+It runs as a temporary user that can only use the sound devices. If you change what the server needs, like saving files, also change `deploy/transcription-microphone.service`.
+
 ## Tests
 ```
-go test ./src/...
+python -m pytest
 ```
 They use fake sound cards, so they don't need a microphone.
 

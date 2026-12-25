@@ -3,11 +3,10 @@
   "configurations": [
     {
       "name": "microphone",
-      "type": "go",
+      "type": "debugpy",
       "request": "launch",
-      "mode": "debug",
       "preLaunchTask": "Compile Protobuf",
-      "program": "${workspaceFolder}",
+      "module": "transcription_microphone",
       "envFile": [
         "${workspaceFolder}/local-dev/env/common.env"
       ]

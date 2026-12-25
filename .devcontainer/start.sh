@@ -7,7 +7,7 @@ echo Done!
 
 # Add the apply alias once
 grep -q "alias apply=" /home/vscode/.bashrc || \
-  echo "alias apply='/workspaces/transcription-microphone/local-dev/apply-proto-go.sh'" >> /home/vscode/.bashrc
+  echo "alias apply='python /workspaces/transcription-microphone/tool/apply_proto.py'" >> /home/vscode/.bashrc
 
-# Install the grpc go plugins
-"$(dirname "$0")/install-proto-plugins.sh"
+# Install the dependencies
+pip install --user -e "$(dirname "$0")/..[dev]"

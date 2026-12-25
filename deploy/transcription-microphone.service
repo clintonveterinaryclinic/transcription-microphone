@@ -1,0 +1,25 @@
+[Unit]
+Description=Transcription microphone server
+Documentation=https://github.com/clintonveterinaryclinic/transcription-microphone
+# MICROPHONE_GRPC_IP can only be used once the network has it
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/transcription-microphone
+EnvironmentFile=/etc/transcription-microphone.env
+Restart=always
+RestartSec=5
+# The binary starts the real server as a second process, and passes the signal on
+KillMode=mixed
+
+# Runs as a temporary user that can't change any files, and can only use the
+# sound devices
+DynamicUser=yes
+SupplementaryGroups=audio
+DevicePolicy=closed
+DeviceAllow=char-alsa rw
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
