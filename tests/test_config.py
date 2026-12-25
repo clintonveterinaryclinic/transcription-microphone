@@ -1,6 +1,14 @@
+from pathlib import Path
+
 import pytest
 
 from transcription_microphone.config import Config, ConfigError
+
+
+def test_settings_file() -> None:
+    env = {"MICROPHONE_GRPC_PORT": "1"}
+    assert Config.from_env(env).settings_file == Path("microphones.yaml")
+    assert Config.from_env(env | {"MICROPHONE_SETTINGS_FILE": "/a/b.yaml"}).settings_file == Path("/a/b.yaml")
 
 
 def test_address() -> None:

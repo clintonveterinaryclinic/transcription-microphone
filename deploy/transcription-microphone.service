@@ -7,14 +7,17 @@ After=network-online.target
 
 [Service]
 ExecStart=/usr/local/bin/transcription-microphone
+# In /var/lib/transcription-microphone, the only directory it can write to
+StateDirectory=transcription-microphone
+Environment=MICROPHONE_SETTINGS_FILE=%S/transcription-microphone/microphones.yaml
 EnvironmentFile=/etc/transcription-microphone.env
 Restart=always
 RestartSec=5
 # The binary starts the real server as a second process, and passes the signal on
 KillMode=mixed
 
-# Runs as a temporary user that can't change any files, and can only use the
-# sound devices
+# Runs as a temporary user that can't change any other files, and can only use
+# the sound devices
 DynamicUser=yes
 SupplementaryGroups=audio
 DevicePolicy=closed

@@ -32,6 +32,7 @@ The Python code for the protos is generated into `src/cvc`. Generate it after cl
 | `src/transcription_microphone/config.py` | Loads the environment variables |
 | `src/transcription_microphone/service.py` | The requests |
 | `src/transcription_microphone/alsa.py` | Finds the microphones |
+| `src/transcription_microphone/settings.py` | The settings file of the microphones |
 | `src/transcription_microphone/log.py` | Logging |
 | `src/cvc` | Generated from the protos. Not committed, don't edit it. |
 
@@ -45,12 +46,13 @@ Every library has to install on `x86_64` and `aarch64` (64-bit Raspberry Pi OS) 
 | --- | --- | --- |
 | `MICROPHONE_GRPC_PORT` | 50051 | Port to listen on. Required. |
 | `MICROPHONE_GRPC_IP` | | IP to listen on. All of them if it isn't set. |
+| `MICROPHONE_SETTINGS_FILE` | | Where the [settings of the microphones](#settings-of-a-microphone) are saved. `microphones.yaml` in the current directory if it isn't set. The service sets it to `/var/lib/transcription-microphone/microphones.yaml`. |
 
 ## Requests
 | Service | Request | What it does |
 | --- | --- | --- |
-| `MicrophoneBackend` | `WatchAvailableMicrophones` | Streams every microphone that is plugged in. Sends all of them right away, then all of them again when one is plugged in or unplugged. |
-| | `UpdateMicrophoneSettings` | Changes the gain, high pass, and low pass of a microphone. **Not written yet**, so it returns `Unimplemented`. |
+| `MicrophoneBackend` | `WatchAvailableMicrophones` | Streams every microphone that is plugged in. Sends all of them right away, then all of them again when one is plugged in or unplugged, or its settings change. |
+| | `UpdateMicrophoneSettings` | Changes the [settings](#settings-of-a-microphone) of a microphone that is plugged in, and saves them. Only changes the fields that are sent. |
 
 Only the transcription server uses these. They are in `local-dev/proto/cvc/transcription/backend`, which the app can't use. Both have a request in Bruno, in the `microphone` folder.
 
@@ -65,6 +67,29 @@ It checks for changes every second. All streams share that check, and at most 10
 
 ### Running it in a container
 Mount `/dev/snd` as a volume and allow the sound devices, like in `.devcontainer/devcontainer.json`. With `--device=/dev/snd`, the ports in `by-path` are missing and no microphones are found.
+
+## Settings of a microphone
+They are in a YAML file, with a section for each microphone under its UUID. When a new one is plugged in, its section is added within a second:
+```yaml
+microphones:
+  # Blue Yeti, plugged into pci-0000:00:14.0-usb-0:2:1.0
+  d6be6934-c494-5c5c-8569-d40ae661b3bc:
+    gain_db: 6
+    high_pass_hz: 80
+    low_pass_hz: 0
+```
+| Setting | Allowed | What it does |
+| --- | --- | --- |
+| `gain_db` | -20 to 40 | Makes it louder, or quieter if it's negative |
+| `high_pass_hz` | 20 to 500, or 0 for off | Removes everything lower than this, like rumble |
+| `low_pass_hz` | 3000 to 7500, or 0 for off | Removes everything higher than this, like hiss |
+
+They are saved and sent to the transcription server, but **don't change any audio yet**, because it can't be streamed yet.
+
+- **Changing them:** Edit the file, or use `UpdateMicrophoneSettings`. Both work right away, without a restart. Requests keep your comments.
+- **Mistakes:** If there is one in the file, the last settings without one stay in use. The log says what is wrong. Requests to change settings are refused until it's fixed, so they can't overwrite what you are working on. If the mistake is already there when the server starts, every setting is off until it's fixed.
+- **UUID:** Belongs to the port, so another microphone in the same port gets the same settings. The name in the comment is the one that was plugged in when the section was added.
+- **Removing a section:** Sets everything to 0. It's added again if the microphone is plugged in.
 
 ## Deploying
 There is no login, and nothing is encrypted by itself. Once it streams audio, anyone who can connect can listen in. So before using it outside of development:
@@ -105,17 +130,18 @@ sudo install -m 644 deploy/transcription-microphone.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now transcription-microphone
 ```
-It now starts with the computer, and again after 5 seconds if it stops. The settings are in `/etc/transcription-microphone.env`, see [Configuration](#configuration).
+It now starts with the computer, and again after 5 seconds if it stops. The port and IP are in `/etc/transcription-microphone.env`, see [Configuration](#configuration).
 
 | To | Run |
 | --- | --- |
 | Check that it's running | `systemctl status transcription-microphone` |
 | Read the log | `journalctl -u transcription-microphone -f` |
-| Use changed settings | `sudo systemctl restart transcription-microphone` |
-| Update it | Only the first `install` command, then restart it |
-| Remove it | `sudo systemctl disable --now transcription-microphone`, then delete the three files |
+| Change the settings of a microphone | `sudo nano /var/lib/transcription-microphone/microphones.yaml`. No restart needed. |
+| Use changes to `/etc/transcription-microphone.env` | `sudo systemctl restart transcription-microphone` |
+| Update it | The `install` commands for the binary and the service, then `sudo systemctl daemon-reload` and restart it |
+| Remove it | `sudo systemctl disable --now transcription-microphone`, then delete the three files and `/var/lib/transcription-microphone` |
 
-It runs as a temporary user that can only use the sound devices. If you change what the server needs, like saving files, also change `deploy/transcription-microphone.service`.
+It runs as a temporary user that can only use the sound devices, and only save files in `/var/lib/transcription-microphone`. If you change what the server needs, also change `deploy/transcription-microphone.service`.
 
 ## Tests
 ```
@@ -125,5 +151,5 @@ They use fake sound cards, so they don't need a microphone.
 
 ## Known limitations
 - It can't stream audio yet.
-- Anyone who can reach this server can use it, and could keep the transcription server out by opening every stream. That's why it needs a firewall, see [Deploying](#deploying).
+- Anyone who can reach this server can use it. They can change the settings, and could keep the transcription server out by opening every stream. That's why it needs a firewall, see [Deploying](#deploying).
 - A sound card with more than one input counts as one microphone.

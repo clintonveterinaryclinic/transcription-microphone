@@ -1,6 +1,9 @@
 # Generated from the protos
 src/cvc
 
+# Settings of the microphones on your own computer
+/microphones.yaml
+
 # Python stuff
 __pycache__
 .pytest_cache
