@@ -118,12 +118,26 @@ microphones.example.com {
 With Caddy, also set `MICROPHONE_GRPC_IP=127.0.0.1` so nobody can go around it, and use the `https` URL on the transcription server. The firewall is still needed, because Caddy doesn't check who connects.
 
 ## Building
+### On GitHub
+The **Build** workflow makes the file for x86 and for ARM (64-bit Raspberry Pi OS), after every push to `main` and for every pull request. Changes to only `.md` files don't start it. It also runs the tests, and checks that the finished file starts and answers. To start it by hand, open **Actions** → **Build** → **Run workflow**.
+
+To get a file, open the run and download `transcription-microphone-x86_64` or `transcription-microphone-aarch64` under **Artifacts**. The zip also has the `deploy` directory. GitHub deletes them after 90 days. Then see [Installing it as a service](#installing-it-as-a-service).
+
+`local-dev` is another private repo, so the workflow needs a key to read it. That only has to be set up once:
+1. Make a key without a password: `ssh-keygen -t ed25519 -N '' -C transcription-microphone-build -f local-dev-key`
+2. Add `local-dev-key.pub` to the `transcription-local-dev` repo, in **Settings** → **Deploy keys**. Leave **Allow write access** off.
+3. Add the text of `local-dev-key` to this repo as `LOCAL_DEV_DEPLOY_KEY`, in **Settings** → **Secrets and variables** → **Actions**.
+4. Delete both files.
+
+### On your own computer
 This makes one file that has Python and every library in it, so the computer it runs on doesn't need them. It only needs `libasound.so.2`, see [Libraries](#libraries). In a dev container terminal:
 ```
 pip install -e '.[build]'
 python tool/build.py
 ```
 The result is `dist/transcription-microphone`. It isn't committed.
+
+To check that it starts and answers, run `python tool/check_build.py`.
 
 It only runs on the same kind of processor as the one it was built on, so build it on a Raspberry Pi for a Raspberry Pi. The operating system has to be the same version or newer. To build without the dev container, on Raspberry Pi OS or Debian trixie:
 ```
