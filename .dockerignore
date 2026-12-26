@@ -1,0 +1,7 @@
+.git
+.venv
+build
+dist
+src/cvc
+**/__pycache__
+**/*.egg-info

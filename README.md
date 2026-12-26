@@ -126,7 +126,12 @@ To get a file, open the run and download `transcription-microphone-x86_64` or `t
 `local-dev` is another private repo, which the workflow can't read. It uses a copy of the few protos that this server needs, in `.github/local-dev`. After updating `local-dev`, run `python tool/copy_protos.py` and commit the changes together. If you forget it, the workflow fails and says so. Everything else still uses `local-dev`.
 
 ### On your own computer
-This makes one file that has Python and every library in it, so the computer it runs on doesn't need them. It only needs `libasound.so.2`, see [Libraries](#libraries). In a dev container terminal:
+```
+./build.sh
+```
+This only needs Docker. It makes one file that has Python and every library in it, so the computer it runs on doesn't need them. It only needs `libasound.so.2`, see [Libraries](#libraries). It also checks that the file starts and answers.
+
+In a dev container terminal, this makes the same file:
 ```
 pip install -e '.[build]'
 python tool/build.py
