@@ -43,7 +43,7 @@ jobs:
 
       - uses: actions/checkout@v7
 
-      # It's another private repo, which this can't read
+      # Made with tool/copy_protos.py
       - name: Use the copy of the protos from local-dev
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"

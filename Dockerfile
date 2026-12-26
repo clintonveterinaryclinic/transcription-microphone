@@ -1,4 +1,4 @@
-# Only for build.sh. The server isn't used in a container, because it needs the sound cards.
+# Only for make build. The server isn't used in a container, because it needs the sound cards.
 
 # The same as Raspberry Pi OS trixie. The file needs this version or newer.
 FROM    python:3.13-slim-trixie AS build

@@ -123,13 +123,13 @@ The **Build** workflow makes the file for x86 and for ARM (64-bit Raspberry Pi O
 
 To get a file, open the run and download `transcription-microphone-x86_64` or `transcription-microphone-aarch64` under **Artifacts**. The zip also has the `deploy` directory. GitHub deletes them after 90 days. Then see [Installing it as a service](#installing-it-as-a-service).
 
-`local-dev` is another private repo, which the workflow can't read. It uses a copy of the few protos that this server needs, in `.github/local-dev`. After updating `local-dev`, run `python tool/copy_protos.py` and commit the changes together. If you forget it, the workflow fails and says so. Everything else still uses `local-dev`.
+The workflow doesn't download `local-dev`. It uses a copy of the few protos that this server needs, in `.github/local-dev`. After updating `local-dev`, run `make copy-protos` and commit the changes together. If you forget it, the workflow fails and says so. Everything else still uses `local-dev`.
 
 ### On your own computer
 ```
-./build.sh
+make build
 ```
-This only needs Docker. It makes one file that has Python and every library in it, so the computer it runs on doesn't need them. It only needs `libasound.so.2`, see [Libraries](#libraries). It also checks that the file starts and answers.
+This only needs Docker and `make`. `make help` shows what else there is. It makes one file that has Python and every library in it, so the computer it runs on doesn't need them. It only needs `libasound.so.2`, see [Libraries](#libraries). It also checks that the file starts and answers.
 
 In a dev container terminal, this makes the same file:
 ```
@@ -176,7 +176,7 @@ It runs as a temporary user that can only use the sound devices, and only save f
 
 ## Tests
 ```
-python -m pytest
+make test
 ```
 They use fake sound cards, so they don't need a microphone and never record from a real one. The ones in `tests/test_capture.py` need `libasound.so.2`, and are skipped without it.
 
