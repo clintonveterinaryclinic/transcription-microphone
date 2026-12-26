@@ -14,6 +14,8 @@ from cvc.transcription.microphone.v1 import types_pb2
 from cvc.transcription.util import problem_pb2
 
 from . import alsa
+from .capture import CaptureError, Device, OnSamples, open_microphone
+from .listeners import Listeners
 from .settings import MistakeError, SettingsFile, find_mistakes
 
 logger = logging.getLogger(__name__)
@@ -28,6 +30,9 @@ SETTINGS_POLLING_PERIOD = 0.25
 # the transcription server needs one, the rest is for reconnecting and debugging.
 MAX_OPEN_STREAMS = 10
 
+# The same for streams with audio. Counted separately, so people who listen can't
+# keep the transcription server from finding microphones, or the other way around.
+MAX_AUDIO_STREAMS = 20
 
 # Which field of the request a setting is
 _FIELDS = {
@@ -47,15 +52,20 @@ class MicrophoneBackend(microphone_pb2_grpc.MicrophoneBackendServicer):
         sound_dir: Path,
         settings: SettingsFile,
         find: Callable[[Path], list[alsa.Microphone]] = alsa.find_microphones,
+        open_device: Callable[[alsa.Microphone, OnSamples], Device] = open_microphone,
     ) -> None:
         """
         :param sound_dir: See alsa.SOUND_DIR
         :param find: Finds the microphones in sound_dir
+        :param open_device: Starts recording from a microphone
         """
         self._sound_dir = sound_dir
         self._settings = settings
         self._find = find
+        self._open_device = open_device
+        self._listeners = Listeners(settings, self._open_checked)
         self._open = 0
+        self._open_audio = 0
 
         # The last time we looked for microphones, shared by every stream
         self._lock = asyncio.Lock()
@@ -80,6 +90,33 @@ class MicrophoneBackend(microphone_pb2_grpc.MicrophoneBackendServicer):
             if isinstance(self._result, OSError):
                 raise self._result
             return self._result
+
+    async def close(self) -> None:
+        """Stops recording. Call it after the server stopped."""
+        await self._listeners.close()
+
+    async def _find_microphone(self, uuid: UUID, context: grpc.aio.ServicerContext) -> alsa.Microphone | None:
+        """Finds a microphone that is plugged in. Ends the request if we can't look for it."""
+        try:
+            microphones = await self._get_microphones()
+        except OSError as error:
+            logger.error("Unable to find the microphones: %s", error)
+            await context.abort(grpc.StatusCode.UNAVAILABLE, "Unable to find the microphones. Try again later.")
+        return next((microphone for microphone in microphones if microphone.uuid == uuid), None)
+
+    def _open_checked(self, microphone: alsa.Microphone, on_samples: OnSamples) -> Device:
+        """Starts recording from a microphone, and makes sure that it's the right one"""
+        device = self._open_device(microphone, on_samples)
+        # The number of a sound card can go to another one as soon as it's unplugged,
+        # and we would listen to the wrong room
+        try:
+            is_right = microphone in self._find(self._sound_dir)
+        except OSError:
+            is_right = False
+        if not is_right:
+            device.close()
+            raise CaptureError("The microphone was just unplugged. Try again.")
+        return device
 
     def _to_proto(self, microphone: alsa.Microphone) -> types_pb2.Microphone:
         """Converts a microphone to what we send, with the settings it has right now"""
@@ -142,12 +179,7 @@ class MicrophoneBackend(microphone_pb2_grpc.MicrophoneBackendServicer):
                 )
             )
 
-        try:
-            microphones = await self._get_microphones()
-        except OSError as error:
-            logger.error("Unable to find the microphones: %s", error)
-            await context.abort(grpc.StatusCode.UNAVAILABLE, "Unable to find the microphones. Try again later.")
-        microphone = next((microphone for microphone in microphones if microphone.uuid == uuid), None)
+        microphone = await self._find_microphone(uuid, context)
         if microphone is None:
             return _refuse(
                 problem_pb2.Problem(
@@ -208,3 +240,40 @@ class MicrophoneBackend(microphone_pb2_grpc.MicrophoneBackendServicer):
                 await asyncio.sleep(POLLING_PERIOD)
         finally:
             self._open -= 1
+
+    async def StreamAudio(
+        self,
+        request: microphone_pb2.StreamAudioRequest,
+        context: grpc.aio.ServicerContext,
+    ) -> AsyncIterator[microphone_pb2.StreamAudioResponse]:
+        """Streams the audio of a microphone, with its settings applied. It's cancelled
+        when the client leaves."""
+        logger.debug("Received StreamAudio request")
+        try:
+            uuid = UUID(request.microphone_uuid)
+        except ValueError:
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Microphone UUID isn't valid")
+        if self._open_audio >= MAX_AUDIO_STREAMS:
+            logger.warning("Refused StreamAudio, there are already %d streams open", MAX_AUDIO_STREAMS)
+            await context.abort(
+                grpc.StatusCode.RESOURCE_EXHAUSTED, "Too many people are listening. Try again later."
+            )
+
+        self._open_audio += 1
+        try:
+            microphone = await self._find_microphone(uuid, context)
+            if microphone is None:
+                await context.abort(
+                    grpc.StatusCode.NOT_FOUND, "Microphone not found. Check that it's plugged in."
+                )
+            with self._listeners.listen(microphone) as listener:
+                while True:
+                    try:
+                        first_sample, samples = await listener.read()
+                    except CaptureError as error:
+                        await context.abort(grpc.StatusCode.UNAVAILABLE, str(error))
+                    yield microphone_pb2.StreamAudioResponse(
+                        chunk=types_pb2.AudioChunk(samples=samples, first_sample=first_sample)
+                    )
+        finally:
+            self._open_audio -= 1

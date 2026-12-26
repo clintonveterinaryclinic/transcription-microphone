@@ -1,1 +1,1 @@
-"""Tells the transcription server which microphones are plugged into this computer"""
+"""Streams the microphones that are plugged into this computer to the transcription server"""

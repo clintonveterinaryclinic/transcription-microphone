@@ -44,6 +44,10 @@ class Microphone:
     # Human readable, for example Blue Yeti
     name: str
 
+    # What Linux calls it right now. Can be different every time it's plugged in.
+    card: int
+    device: int
+
 
 def read_card_name(control: Path) -> str:
     """Asks a sound card for its name
@@ -93,8 +97,10 @@ def find_microphones(sound_dir: Path, read_name: Callable[[Path], str] = read_ca
         if control is None or control[1] in found:
             continue
 
-        # The names of devices that can record end with a c, for capture
-        if not any(device.startswith(f"pcmC{control[1]}D") and device.endswith("c") for device in devices):
+        # The names of devices that can record end with a c, for capture. For example pcmC1D0c.
+        numbers = [re.fullmatch(rf"pcmC{control[1]}D([0-9]+)c", device) for device in devices]
+        recording = [int(number[1]) for number in numbers if number]
+        if not recording:
             continue
 
         try:
@@ -104,5 +110,14 @@ def find_microphones(sound_dir: Path, read_name: Callable[[Path], str] = read_ca
                 continue
             name = ""
         found.add(control[1])
-        microphones.append(Microphone(uuid.uuid5(_PORT_NAMESPACE, port), port, name or UNKNOWN_NAME))
+        microphones.append(
+            Microphone(
+                uuid=uuid.uuid5(_PORT_NAMESPACE, port),
+                port=port,
+                name=name or UNKNOWN_NAME,
+                card=int(control[1]),
+                # Most sound cards only have one. If there are more, the first is the main one.
+                device=min(recording),
+            )
+        )
     return microphones

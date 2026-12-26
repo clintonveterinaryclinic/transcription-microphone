@@ -20,6 +20,8 @@ def main() -> int:
         *(sys.executable, "-m", "PyInstaller"),
         *("--onefile", "--clean", "--noconfirm", "--log-level=WARN"),
         *("--name", NAME),
+        # miniaudio needs it, but PyInstaller can't see that
+        *("--hidden-import", "_cffi_backend"),
         *("--paths", str(apply_proto.SOURCE_DIR)),
         *("--distpath", str(root / "dist")),
         *("--workpath", str(root / "build")),

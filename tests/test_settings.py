@@ -8,8 +8,8 @@ import pytest
 from transcription_microphone.alsa import Microphone
 from transcription_microphone.settings import MistakeError, Settings, SettingsFile, find_mistakes
 
-YETI = Microphone(UUID("d6be6934-c494-5c5c-8569-d40ae661b3bc"), "pci-usb-0:2", "Blue Yeti")
-OTHER = Microphone(UUID("1c117b0d-7db4-57e8-9e94-9f64186ea274"), "pci-0000:00:1f.3", "HDA Intel PCH")
+YETI = Microphone(UUID("d6be6934-c494-5c5c-8569-d40ae661b3bc"), "pci-usb-0:2", "Blue Yeti", card=1, device=0)
+OTHER = Microphone(UUID("1c117b0d-7db4-57e8-9e94-9f64186ea274"), "pci-0000:00:1f.3", "HDA Intel PCH", card=0, device=0)
 
 
 @pytest.fixture

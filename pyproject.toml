@@ -5,13 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "transcription-microphone"
 version = "0.1.0"
-description = "Tells the transcription server which microphones are plugged in"
+description = "Streams the microphones that are plugged into this computer to the transcription server"
 # Raspberry Pi OS trixie has 3.13
 requires-python = ">=3.13"
 # Everything in here needs wheels for x86_64 and aarch64, so nothing has to be
 # compiled
 dependencies = [
     "grpcio==1.86.1",
+    "miniaudio==1.73",
     "protobuf>=6",
     "ruamel.yaml==0.19.1",
 ]

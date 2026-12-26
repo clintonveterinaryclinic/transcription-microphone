@@ -17,7 +17,7 @@ from transcription_microphone.service import MAX_OPEN_STREAMS, POLLING_PERIOD, M
 from transcription_microphone.settings import SettingsFile
 
 REQUEST = microphone_pb2.WatchAvailableMicrophonesRequest()
-YETI = Microphone(UUID("d6be6934-c494-5c5c-8569-d40ae661b3bc"), "pci-usb-0:2", "Blue Yeti")
+YETI = Microphone(UUID("d6be6934-c494-5c5c-8569-d40ae661b3bc"), "pci-usb-0:2", "Blue Yeti", card=1, device=0)
 
 
 def settings_in(directory: Path) -> SettingsFile:
@@ -35,6 +35,7 @@ async def connect(implementation: MicrophoneBackend) -> AsyncIterator[microphone
             yield microphone_pb2_grpc.MicrophoneBackendStub(channel)
     finally:
         await server.stop(grace=None)
+        await implementation.close()
 
 
 async def first_status(stream: grpc.aio.UnaryStreamCall) -> grpc.StatusCode:

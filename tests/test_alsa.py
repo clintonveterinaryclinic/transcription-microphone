@@ -52,6 +52,14 @@ def test_find_microphones(tmp_path: Path) -> None:
     ]
 
 
+def test_card_and_device(tmp_path: Path) -> None:
+    """Otherwise we would record from the wrong microphone"""
+    plug_in(tmp_path, 1, ["D0c"], "a")
+    plug_in(tmp_path, 12, ["D0p", "D10c", "D2c", "D3c"], "b")
+    microphones = alsa.find_microphones(tmp_path, read_name)
+    assert [(microphone.card, microphone.device) for microphone in microphones] == [(1, 0), (12, 2)]
+
+
 def test_uuid_only_depends_on_the_port(tmp_path: Path) -> None:
     first, second = tmp_path / "first", tmp_path / "second"
     first.mkdir()

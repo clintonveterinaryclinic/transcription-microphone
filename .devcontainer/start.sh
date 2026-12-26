@@ -11,3 +11,6 @@ grep -q "alias apply=" /home/vscode/.bashrc || \
 
 # Install the dependencies
 pip install --user -e "$(dirname "$0")/..[dev]"
+
+# Needed to record from a microphone
+ldconfig -p | grep -q libasound.so.2 || (sudo apt-get update && sudo apt-get install -y libasound2t64)
