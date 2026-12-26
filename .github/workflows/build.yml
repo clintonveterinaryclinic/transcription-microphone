@@ -39,24 +39,19 @@ jobs:
       - name: Install what isn't in the container
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git openssh-client binutils libasound2t64
+          apt-get install -y --no-install-recommends git binutils libasound2t64
 
       - uses: actions/checkout@v7
 
-      - name: Find the version of local-dev
-        id: local-dev
+      # It's another private repo, which this can't read
+      - name: Use the copy of the protos from local-dev
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          echo "commit=$(git rev-parse HEAD:local-dev)" >> "$GITHUB_OUTPUT"
-
-      # It's another private repo, so it needs its own key
-      - uses: actions/checkout@v7
-        with:
-          repository: clintonveterinaryclinic/transcription-local-dev
-          ref: ${{ steps.local-dev.outputs.commit }}
-          path: local-dev
-          ssh-key: ${{ secrets.LOCAL_DEV_DEPLOY_KEY }}
-          persist-credentials: false
+          if [ "$(cat .github/local-dev/version)" != "$(git rev-parse HEAD:local-dev)" ]; then
+            echo "::error::local-dev was updated. Run python tool/copy_protos.py, and commit the changes."
+            exit 1
+          fi
+          cp -r .github/local-dev/proto local-dev/
 
       - name: Install the libraries
         # Never compile one, it wouldn't install on a Raspberry Pi then

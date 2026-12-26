@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package cvc.transcription.backend.microphone.v1;
+
+import "cvc/transcription/microphone/v1/types.proto";
+import "cvc/transcription/util/problem.proto";
+
+// Runs on every microphone server. The transcription server is the only client.
+// For what the app can do with microphones, see microphone/v1/microphone.proto.
+service MicrophoneBackend {
+  // Watch the microphones that are plugged in. Sends all of them right away, then
+  // all of them again every time one is plugged in or unplugged, or its settings
+  // change.
+  rpc WatchAvailableMicrophones(WatchAvailableMicrophonesRequest) returns (stream WatchAvailableMicrophonesResponse);
+
+  // Change the settings of a microphone that is plugged in, and save them. Only
+  // changes the fields that are sent. Audio that is being streamed changes right away.
+  rpc UpdateMicrophoneSettings(UpdateMicrophoneSettingsRequest) returns (UpdateMicrophoneSettingsResponse);
+
+  // Stream the audio of a microphone, starting now, until the client cancels it.
+  // More than one client can listen to the same microphone.
+  // Ends with:
+  // - INVALID_ARGUMENT if the UUID isn't one
+  // - NOT_FOUND if the microphone isn't plugged in
+  // - UNAVAILABLE if it's unplugged later, or can't be used right now
+  // - RESOURCE_EXHAUSTED if there are too many streams
+  rpc StreamAudio(StreamAudioRequest) returns (stream StreamAudioResponse);
+}
+
+message WatchAvailableMicrophonesRequest {}
+
+message WatchAvailableMicrophonesResponse {
+  // Every available microphone, not only what changed. Empty if there are none.
+  repeated cvc.transcription.microphone.v1.Microphone microphones = 1;
+}
+
+message UpdateMicrophoneSettingsRequest {
+  string          microphone_uuid = 1;
+
+  // See MicrophoneSettings
+  optional double gain_db         = 2;
+
+  // Send 0 to turn it off
+  optional int32  high_pass_hz    = 3;
+
+  // Send 0 to turn it off
+  optional int32  low_pass_hz     = 4;
+}
+
+message UpdateMicrophoneSettingsResponse {
+  oneof result {
+    cvc.transcription.util.problem.ProblemList problems   = 1;
+    // With the settings after the change
+    cvc.transcription.microphone.v1.Microphone microphone = 2;
+  }
+}
+
+message StreamAudioRequest {
+  string microphone_uuid = 1;
+}
+
+message StreamAudioResponse {
+  cvc.transcription.microphone.v1.AudioChunk chunk = 1;
+}

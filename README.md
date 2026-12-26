@@ -123,11 +123,7 @@ The **Build** workflow makes the file for x86 and for ARM (64-bit Raspberry Pi O
 
 To get a file, open the run and download `transcription-microphone-x86_64` or `transcription-microphone-aarch64` under **Artifacts**. The zip also has the `deploy` directory. GitHub deletes them after 90 days. Then see [Installing it as a service](#installing-it-as-a-service).
 
-`local-dev` is another private repo, so the workflow needs a key to read it. That only has to be set up once:
-1. Make a key without a password: `ssh-keygen -t ed25519 -N '' -C transcription-microphone-build -f local-dev-key`
-2. Add `local-dev-key.pub` to the `transcription-local-dev` repo, in **Settings** → **Deploy keys**. Leave **Allow write access** off.
-3. Add the text of `local-dev-key` to this repo as `LOCAL_DEV_DEPLOY_KEY`, in **Settings** → **Secrets and variables** → **Actions**.
-4. Delete both files.
+`local-dev` is another private repo, which the workflow can't read. It uses a copy of the few protos that this server needs, in `.github/local-dev`. After updating `local-dev`, run `python tool/copy_protos.py` and commit the changes together. If you forget it, the workflow fails and says so. Everything else still uses `local-dev`.
 
 ### On your own computer
 This makes one file that has Python and every library in it, so the computer it runs on doesn't need them. It only needs `libasound.so.2`, see [Libraries](#libraries). In a dev container terminal:

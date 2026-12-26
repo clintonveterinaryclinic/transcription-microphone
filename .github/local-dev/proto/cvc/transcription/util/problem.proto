@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package cvc.transcription.util.problem;
+
+message Problem {
+  ProblemType    problem_type = 1;
+  // Can be shown to the user
+  string         message      = 2;
+  // The field of the request that the problem is about. Not set if it isn't about one.
+  optional Field field        = 3;
+}
+
+message ProblemList {
+  repeated Problem problems = 1;
+}
+
+// Every request field that a problem can be about. Named after the field in the
+// request, so user_code is USER_CODE. Requests share these.
+enum Field {
+  // Never sent, field is left out instead
+  NO_FIELD               = 0;
+  USERNAME               = 1;
+  USER_CODE              = 2;
+  PASSWORD               = 3;
+  FIRST_NAME             = 4;
+  LAST_NAME              = 5;
+  ALIAS                  = 6;
+  STATE                  = 7;
+  PRIVILEGES             = 8;
+  USER_UUID              = 9;
+  SESSION_UUID           = 10;
+  ROOM_UUID              = 11;
+  NAME                   = 12;
+  MICROPHONE_SERVER_UUID = 13;
+  MICROPHONE_UUID        = 14;
+  GAIN_DB                = 15;
+  HIGH_PASS_HZ           = 16;
+  LOW_PASS_HZ            = 17;
+  URL                    = 18;
+  TRANSCRIPTION_UUID     = 19;
+}
+
+enum ProblemType {
+  UNKNOWN        = 0;
+  NOT_FOUND      = 1;
+  INVALID_INPUT  = 2;
+  UNAVAILABLE    = 4;
+  SERVER_ERROR   = 5;
+  ALREADY_EXISTS = 6;
+}
