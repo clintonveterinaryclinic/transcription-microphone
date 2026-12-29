@@ -13,7 +13,7 @@ NAME := transcription-microphone
 # The service looks for its settings here
 ENV_FILE := $(DESTDIR)/etc/transcription/$(NAME).env
 
-.PHONY: build install uninstall proto copy-protos run test help
+.PHONY: build install uninstall proto run test help
 
 build: | local-dev/proto ## Build dist/transcription-microphone, for this kind of computer. Only needs Docker.
 	docker build --target binary --output dist .
@@ -46,9 +46,6 @@ endif
 
 proto: | local-dev/proto ## Generate the Python code for the protos
 	$(PYTHON) tool/apply_proto.py
-
-copy-protos: | local-dev/proto ## Copy the protos for the build on GitHub, after updating local-dev
-	$(PYTHON) tool/copy_protos.py
 
 run: ## Start the server on port 8082 of this computer
 	$(RUN_ENV) PYTHONPATH=src $(PYTHON) -m transcription_microphone

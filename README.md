@@ -118,14 +118,6 @@ microphones.example.com {
 With Caddy, also set `MICROPHONE_GRPC_IP=127.0.0.1` so nobody can go around it, and use the `https` URL on the transcription server. The firewall is still needed, because Caddy doesn't check who connects.
 
 ## Building
-### On GitHub
-The **Build** workflow makes the file for x86 and for ARM (64-bit Raspberry Pi OS), after every push to `main` and for every pull request. Changes to only `.md` files don't start it. It also runs the tests, and checks that the finished file starts and answers. To start it by hand, open **Actions** → **Build** → **Run workflow**.
-
-To get a file, open the run and download `transcription-microphone-x86_64` or `transcription-microphone-aarch64` under **Artifacts**. The zip also has the `deploy` directory and the `Makefile`. GitHub deletes them after 90 days. Then see [Installing it as a service](#installing-it-as-a-service).
-
-The workflow doesn't download `local-dev`. It uses a copy of the few protos that this server needs, in `.github/local-dev`. After updating `local-dev`, run `make copy-protos` and commit the changes together. If you forget it, the workflow fails and says so. Everything else still uses `local-dev`.
-
-### On your own computer
 ```
 make build
 ```
