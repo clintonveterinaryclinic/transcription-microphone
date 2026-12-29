@@ -76,4 +76,5 @@ jobs:
           path: |
             dist/transcription-microphone
             deploy
+            Makefile
           if-no-files-found: error

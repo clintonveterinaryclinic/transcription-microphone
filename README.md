@@ -121,7 +121,7 @@ With Caddy, also set `MICROPHONE_GRPC_IP=127.0.0.1` so nobody can go around it, 
 ### On GitHub
 The **Build** workflow makes the file for x86 and for ARM (64-bit Raspberry Pi OS), after every push to `main` and for every pull request. Changes to only `.md` files don't start it. It also runs the tests, and checks that the finished file starts and answers. To start it by hand, open **Actions** → **Build** → **Run workflow**.
 
-To get a file, open the run and download `transcription-microphone-x86_64` or `transcription-microphone-aarch64` under **Artifacts**. The zip also has the `deploy` directory. GitHub deletes them after 90 days. Then see [Installing it as a service](#installing-it-as-a-service).
+To get a file, open the run and download `transcription-microphone-x86_64` or `transcription-microphone-aarch64` under **Artifacts**. The zip also has the `deploy` directory and the `Makefile`. GitHub deletes them after 90 days. Then see [Installing it as a service](#installing-it-as-a-service).
 
 The workflow doesn't download `local-dev`. It uses a copy of the few protos that this server needs, in `.github/local-dev`. After updating `local-dev`, run `make copy-protos` and commit the changes together. If you forget it, the workflow fails and says so. Everything else still uses `local-dev`.
 
@@ -152,25 +152,25 @@ python tool/build.py
 ```
 
 ## Installing it as a service
-Read [Deploying](#deploying) first. Then copy `dist/transcription-microphone` and the `deploy` directory to the computer with the microphones, and run this from the directory that has both:
+Read [Deploying](#deploying) first. If it was built somewhere else, copy the `dist` and `deploy` directories and the `Makefile` to the computer with the microphones. Then run this from the directory that has them:
 ```
-sudo apt install libasound2t64
-sudo install -m 755 dist/transcription-microphone /usr/local/bin/
-sudo install -m 644 deploy/transcription-microphone.env /etc/
-sudo install -m 644 deploy/transcription-microphone.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now transcription-microphone
+sudo apt install make libasound2t64
+sudo make install
 ```
-It now starts with the computer, and again after 5 seconds if it stops. The port and IP are in `/etc/transcription-microphone.env`, see [Configuration](#configuration).
+The port and IP are in `/etc/transcription/transcription-microphone.env`, see [Configuration](#configuration). Check them, then start it:
+```
+sudo systemctl start transcription-microphone
+```
+From now on it starts with the computer, and again after 5 seconds if it stops.
 
 | To | Run |
 | --- | --- |
 | Check that it's running | `systemctl status transcription-microphone` |
 | Read the log | `journalctl -u transcription-microphone -f` |
 | Change the settings of a microphone | `sudo nano /var/lib/transcription-microphone/microphones.yaml`. No restart needed. |
-| Use changes to `/etc/transcription-microphone.env` | `sudo systemctl restart transcription-microphone` |
-| Update it | The `install` commands for the binary and the service, then `sudo systemctl daemon-reload` and restart it |
-| Remove it | `sudo systemctl disable --now transcription-microphone`, then delete the three files and `/var/lib/transcription-microphone` |
+| Use changes to `/etc/transcription/transcription-microphone.env` | `sudo systemctl restart transcription-microphone` |
+| Update it | `sudo make install` with the new version. It keeps your settings, and restarts the service if it's running. |
+| Remove it | `sudo make uninstall`. It keeps `/etc/transcription/transcription-microphone.env` and `/var/lib/transcription-microphone`, delete them if you don't need them anymore. |
 
 It runs as a temporary user that can only use the sound devices, and only save files in `/var/lib/transcription-microphone`. If you change what the server needs, also change `deploy/transcription-microphone.service`.
 
